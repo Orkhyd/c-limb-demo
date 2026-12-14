@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kQHhfrhd1zmL7T05p3bwW5N5mWY3TunEm7+JSWnRtME='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'" />
+    <title>c-limb</title>
+    <!-- Tab icon: assets/logo/favicon.svg (keep src/brand.ts in sync). -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='79 53 383 384'%3E%3Crect x='79' y='53' width='383' height='384' rx='72' fill='%2315181d'/%3E%3Cg fill='%23ffbc00'%3E%3Cg transform='matrix(0.365715,0,0,1.453462,57.498935,-303.159854)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(0,1,-1.453462,0,600.127756,-113.950202)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(0.365715,0,0,1.453462,57.498935,-77.743352)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(-0.528153,0,0,-1.453462,518.912992,793.159855)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(0,-0.286127,1.453462,0,-59.329802,247.974584)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(0.24213,-0.24213,1.026591,1.026591,-44.25147,-20.421647)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(0,-0.5,1.453462,0,-59.329802,494.327053)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(-0.528153,0,0,-1.453462,518.912992,567.743353)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3Cg transform='matrix(-0.201385,-0.201385,1.026591,-1.026591,120.842448,615.979109)'%3E%3Crect x='219.246' y='281.023' width='279.408' height='37.147'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23d8dbe0'%3E%3Crect x='240' y='188' width='58' height='15'/%3E%3Crect x='240' y='285' width='58' height='15'/%3E%3Crect x='255.5' y='188' width='27' height='112'/%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./style.css" />
+    <!-- Rose before the first paint, so a light editor never flashes dark (theme.ts keeps it in step afterwards). -->
+    <script>
+      try {
+        if (localStorage.getItem("theme") === "rose") document.documentElement.dataset.theme = "rose";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="name">c<span class="dash">-</span>limb</span></div>
+      <div class="search" id="search">
+        <input id="q" type="search" placeholder="Search movies…  (Ctrl+K)" autocomplete="off" spellcheck="false"
+          role="combobox" aria-label="Search movies" aria-autocomplete="list" aria-controls="results" aria-expanded="false" />
+        <div id="results" class="results" role="listbox" aria-label="Movies" hidden></div>
+      </div>
+      <button type="button" id="themeBtn" class="ghost" aria-pressed="false">Rose</button>
+      <button type="button" id="helpBtn" class="ghost" title="Keyboard shortcuts (?)">?</button>
+      <button type="button" id="clipsBtn" class="ghost">Clips <span id="clipsCount" class="pill" hidden></span></button>
+    </header>
+
+    <main class="editor">
+      <section class="viewer" id="viewer">
+        <!-- biome-ignore lint/a11y/useMediaCaption: this is the editor's player; subtitle tracks are attached dynamically from the Subtitles menu -->
+        <video id="video" playsinline preload="auto" aria-label="Preview"></video>
+        <div class="empty" id="empty">
+          <p>Search a movie to start.</p>
+          <p class="dim">The video stream is played as-is: no re-encoding until you export a clip.</p>
+        </div>
+        <div class="shuttle" id="shuttle" hidden></div>
+        <div class="banner" id="banner" hidden></div>
+        <pre class="diag" id="diag" hidden></pre>
+        <div class="spinner" id="spinner" hidden></div>
+      </section>
+
+      <section class="transport" id="transport">
+        <div class="tc-main" id="tcNow" title="Playhead">00:00:00:00</div>
+        <div class="tc-group">
+          <label>In <input id="tcIn" class="tc" placeholder="--:--:--:--" spellcheck="false" /></label>
+          <label>Out <input id="tcOut" class="tc" placeholder="--:--:--:--" spellcheck="false" /></label>
+          <span class="tc-dur" id="tcDur" title="Clip duration">—</span>
+        </div>
+        <div class="tracks">
+          <label>Audio <select id="audioSel" disabled></select></label>
+          <label>Subtitles <select id="subSel" disabled></select></label>
+          <label class="check" title="Transcode the preview to 720p H.264 for browsers that can't decode the source (HEVC, XviD…). Exports always use the original file.">
+            <input type="checkbox" id="compat" disabled /> Compat
+          </label>
+          <button type="button" id="muteBtn" class="ghost small" title="Mute (M)" aria-label="Mute" aria-pressed="false">🔊</button>
+        </div>
+        <div class="info" id="info"></div>
+      </section>
+
+      <section class="timeline-wrap">
+        <canvas id="timeline" class="timeline" role="img"
+          aria-label="Timeline. Drag the handles to set in and out, click to play from there, drag to scrub. Keyboard: I and O set in and out, arrows step frames, J K L shuttle."></canvas>
+      </section>
+
+      <section class="export" id="exportPanel">
+        <label class="grow">Name <input id="clipName" placeholder="Clip name" maxlength="200" /></label>
+        <label>Burn subtitles <select id="burnSel" disabled><option value="">None</option></select></label>
+        <label>Resolution
+          <select id="resSel">
+            <option value="">Source</option>
+            <option value="1080">1080p</option>
+            <option value="720" selected>720p</option>
+            <option value="480">480p</option>
+          </select>
+        </label>
+        <label>Max size
+          <select id="sizeSel">
+            <option value="" selected>No limit</option>
+            <option value="10">10 MB</option>
+            <option value="25">25 MB</option>
+            <option value="50">50 MB</option>
+            <option value="100">100 MB</option>
+          </select>
+        </label>
+        <button type="button" id="exportBtn" class="primary" disabled title="Ctrl+Enter">Create clip</button>
+      </section>
+    </main>
+
+    <aside class="drawer" id="drawer" hidden>
+      <div class="drawer-head">
+        <h2>Clips</h2>
+        <button type="button" id="drawerClose" class="ghost" title="Close (Esc)">✕</button>
+      </div>
+      <ul id="clipList" class="clip-list"></ul>
+    </aside>
+
+    <div class="modal" id="help" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
+        <h2 id="helpTitle">Keyboard</h2>
+        <table>
+          <tr><td><kbd>L</kbd></td><td>Play forward — press again for 2×, 4×, 8×, 16×</td></tr>
+          <tr><td><kbd>J</kbd></td><td>Play reverse — press again to speed up</td></tr>
+          <tr><td><kbd>K</kbd></td><td>Stop</td></tr>
+          <tr><td><kbd>K</kbd> held + <kbd>J</kbd>/<kbd>L</kbd></td><td>Step one frame back / forward (hold to keep stepping)</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>One frame back / forward</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>One second back / forward</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
+          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Set in / out at the playhead</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>I</kbd> / <kbd>O</kbd></td><td>Go to in / out</td></tr>
+          <tr><td><kbd>Alt</kbd> + <kbd>X</kbd></td><td>Clear in and out</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Play from in to out</td></tr>
+          <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Go to start / end</td></tr>
+          <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Previous / next watch room marker</td></tr>
+          <tr><td><kbd>=</kbd> / <kbd>-</kbd></td><td>Zoom timeline in / out (also mouse wheel)</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>Z</kbd></td><td>Zoom timeline to fit</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Mute</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>D</kbd></td><td>Playback diagnostics (mode, buffer, dropped frames, recent events)</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Search</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Create clip</td></tr>
+        </table>
+        <p class="dim">Timeline: drag the handles to set in / out, click elsewhere to play from there, drag to scrub, wheel to zoom, Shift+wheel to pan, drag the strip at the bottom to move around.</p>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

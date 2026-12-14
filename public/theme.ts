@@ -1,0 +1,51 @@
+// The editor's two themes, the same as effectbot's site: Nuit (dark, the default) and Rose (light). The tokens are in
+// tokens.css; index.html's inline script sets Rose before the first paint, this keeps the switch and the page in step.
+
+export type Theme = "nuit" | "rose";
+
+/** localStorage key. The same name as effectbot's, though the two sites can't see each other's storage. */
+export const THEME_KEY = "theme";
+
+/** Anything but "rose" is Nuit: the default, and what a blocked or empty storage gives. */
+export const themeOf = (stored: string | null): Theme => (stored === "rose" ? "rose" : "nuit");
+
+export const otherTheme = (theme: Theme): Theme => (theme === "rose" ? "nuit" : "rose");
+
+export function readTheme(storage: Pick<Storage, "getItem">): Theme {
+  try {
+    return themeOf(storage.getItem(THEME_KEY));
+  } catch {
+    return "nuit";
+  }
+}
+
+/** Nuit is the default, so it is stored as nothing. */
+export function storeTheme(storage: Pick<Storage, "setItem" | "removeItem">, theme: Theme) {
+  try {
+    if (theme === "rose") storage.setItem(THEME_KEY, "rose");
+    else storage.removeItem(THEME_KEY);
+  } catch {
+    // not remembered; still applied for this visit
+  }
+}
+
+export function applyTheme(root: HTMLElement, theme: Theme) {
+  if (theme === "rose") root.dataset.theme = "rose";
+  else delete root.dataset.theme;
+}
+
+/** Wires the top bar's switch: pressed is Rose. `onChange` runs after the page changed theme (the timeline redraws). */
+export function initThemeToggle(button: HTMLButtonElement, root: HTMLElement, storage: Storage, onChange: () => void) {
+  const show = (theme: Theme) => {
+    applyTheme(root, theme);
+    button.setAttribute("aria-pressed", String(theme === "rose"));
+    button.title = theme === "rose" ? "Switch to the dark theme (Nuit)" : "Switch to the light theme (Rose)";
+  };
+  show(readTheme(storage));
+  button.addEventListener("click", () => {
+    const next = otherTheme(themeOf(root.dataset.theme ?? null));
+    storeTheme(storage, next);
+    show(next);
+    onChange();
+  });
+}
