@@ -12,18 +12,19 @@
 * {
   box-sizing: border-box;
 }
-html,
-body {
-  height: 100%;
-}
+/* One screen on a desk. Under this height the page scrolls rather than squeezing the film away. */
 body {
   margin: 0;
+  height: max(100dvh, 640px);
   background: var(--bg);
   color: var(--text);
-  font: 13px / 1.4 var(--sans);
+  font: 15px / 1.4 var(--sans);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+}
+h2,
+p {
+  margin: 0;
 }
 
 button,
@@ -33,20 +34,45 @@ select {
   color: inherit;
 }
 button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.quiet {
+  background: transparent;
+  color: var(--dim);
+}
+.quiet:hover:not(:disabled) {
+  color: var(--text);
+}
+/* A two-state switch (the theme, mute): pressed reads in the accent. */
+.quiet[aria-pressed="true"] {
+  color: var(--accent);
 }
 input,
 select {
-  background: var(--panel-2);
+  background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: 6px;
-  padding: 5px 8px;
+  min-height: 36px;
+  padding: 0 8px;
   min-width: 0;
 }
-input:focus,
-select:focus {
-  outline: 1px solid var(--accent);
-  border-color: var(--accent);
+select {
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+option {
+  background: var(--panel);
+  color: var(--text);
 }
 select:disabled,
 input:disabled,
@@ -54,10 +80,19 @@ button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible,
+canvas:focus-visible,
+[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--dim);
   white-space: nowrap;
 }
@@ -68,89 +103,67 @@ label > select {
 .dim {
   color: var(--dim);
 }
-
-.ghost {
-  background: transparent;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  padding: 5px 10px;
-}
-.ghost:hover:not(:disabled) {
-  border-color: var(--dim);
-}
-/* A two-state switch (the theme): pressed reads in the accent. */
-.ghost[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.ghost.small {
-  padding: 3px 7px;
-  /* 24×24 minimum target (WCAG 2.5.8). */
-  min-width: 24px;
-  min-height: 24px;
-}
-button:focus-visible,
-a:focus-visible,
-canvas:focus-visible,
-[tabindex="-1"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border: 0;
-  border-radius: 6px;
-  padding: 7px 16px;
-  font-weight: 600;
-}
-.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
 .pill {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-radius: 999px;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  margin-left: 4px;
+  margin-left: 8px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* top bar */
 .topbar {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  flex: none;
+  gap: 20px;
+  padding: 12px 24px;
 }
-.brand {
-  display: inline-flex;
-  align-items: center;
-}
-/* The wordmark, alone in the header (no mark, owner 2026-11-18), so it is set larger. Rubik Mono One draws capitals only,
-   so "c-limb" reads C-LIMB; the text (and its accessible name) stays lowercase. */
+/* The wordmark, alone in the header (no mark, owner 2026-11-18). Rubik Mono One draws capitals only, so "c-limb" reads
+   C-LIMB; the text (and its accessible name) stays lowercase. */
 .brand .name {
-  font-family: "Rubik Mono One", system-ui, sans-serif;
-  font-weight: 400;
-  font-size: 20px;
-  letter-spacing: 0;
-  line-height: 1;
+  font:
+    400 17px / 1 "Rubik Mono One",
+    system-ui,
+    sans-serif;
 }
 .brand .dash {
   color: var(--brand);
 }
 .search {
   position: relative;
-  flex: 1;
-  max-width: 640px;
+  flex: 0 1 440px;
+}
+.search > svg {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  color: var(--dim);
+  pointer-events: none;
 }
 .search input {
   width: 100%;
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 0 14px 0 42px;
+  border-color: transparent;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.search input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
 }
 .results {
   position: absolute;
@@ -158,9 +171,7 @@ canvas:focus-visible,
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  margin: 0;
   padding: 4px;
-  list-style: none;
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -171,8 +182,9 @@ canvas:focus-visible,
 .results > div {
   display: flex;
   gap: 10px;
-  align-items: baseline;
-  padding: 6px 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 10px;
   border-radius: 5px;
   cursor: pointer;
 }
@@ -192,32 +204,56 @@ canvas:focus-visible,
 .results .y,
 .results .m {
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .results .none {
   color: var(--dim);
   cursor: default;
 }
+.top-buttons {
+  display: flex;
+  margin-left: auto;
+}
+#clipsBtn {
+  margin-left: 8px;
+}
+#clipsCount {
+  color: var(--accent);
+}
 
-/* editor */
+/* The desk: the clip's first frame, the film, the clip's last frame. */
 .editor {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.stage {
+  flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 3.6fr) minmax(170px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 0 24px;
+}
+/* The viewer is as large as its cell allows at the film's own shape (--film-ar, set by app.ts from the film's size). */
+.view-cell {
+  align-self: stretch;
+  container-type: size;
+  display: grid;
+  place-items: center;
 }
 .viewer {
   position: relative;
-  flex: 1;
-  min-height: 160px;
+  width: min(100cqw, 100cqh * var(--film-ar, 1.7778));
+  aspect-ratio: var(--film-ar, 1.7778);
   background: var(--film);
-  display: grid;
-  place-items: center;
   overflow: hidden;
 }
-/* Pinned to the viewer box: as a grid item, height:100% resolved against an auto row and the
-   video grew to its intrinsic size, overflowing (and clipping) the bottom where cues render. */
+/* Pinned to the viewer box, so the video never sizes it. */
 .viewer video {
   position: absolute;
   inset: 0;
@@ -227,21 +263,26 @@ canvas:focus-visible,
   display: block;
 }
 .viewer video::cue {
-  font-size: 1.3em;
+  font-size: 1.2em;
   background: rgba(0, 0, 0, 0.55);
 }
 /* Over the black viewer in both themes: the film colours, not the page's. */
 .empty {
   position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 16px;
   text-align: center;
   color: var(--on-film);
 }
-.empty p {
-  margin: 4px;
+.empty[hidden] {
+  display: none;
 }
 .empty p:first-child {
-  font-family: var(--serif);
-  font-size: 28px;
+  font-size: clamp(18px, 2.2vw, 28px);
+  font-weight: 600;
 }
 .empty .dim {
   color: var(--on-film-dim);
@@ -276,19 +317,17 @@ canvas:focus-visible,
   position: absolute;
   top: 14px;
   right: 14px;
-  max-width: min(520px, 60%);
+  max-width: min(520px, calc(100% - 28px));
   background: var(--film-panel);
   color: var(--on-film);
-  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   padding: 8px 12px;
-  font-size: 12px;
-}
-.banner button {
-  margin-left: 8px;
+  font-size: 13px;
 }
 .spinner {
   position: absolute;
+  inset: 0;
+  margin: auto;
   width: 34px;
   height: 34px;
   border: 3px solid rgba(255, 255, 255, 0.18);
@@ -302,53 +341,183 @@ canvas:focus-visible,
   }
 }
 
-.transport {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-  padding: 8px 16px;
-  background: var(--panel);
-  border-top: 1px solid var(--line);
-  flex: none;
+/* A clip's end: the still between the logo's bracket and its timecode. */
+.edge {
+  container-type: inline-size;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
-.tc-main {
-  font: 600 20px var(--mono);
-  color: var(--play);
-  letter-spacing: 0.03em;
-  min-width: 150px;
+.edge h2 {
+  font-size: 15px;
+  font-weight: 550;
 }
-.tc-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.still {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 9px;
+  border-radius: 0;
+  background: none;
+}
+.still:hover:not(:disabled) {
+  background: none;
+}
+.still:disabled {
+  opacity: 1;
+}
+.still::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--accent);
+  clip-path: polygon(0 0, 26% 0, 26% 100%, 0 100%);
+}
+.edge.out .still::before {
+  clip-path: polygon(74% 0, 100% 0, 100% 100%, 74% 100%);
+}
+.still:disabled::before {
+  border-color: var(--edge);
+}
+.still canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--film-ar, 1.7778);
+  background: var(--film);
+  transition: opacity 0.15s;
+}
+/* Another frame was chosen and its picture is on its way: the old one fades, but not for a blink. */
+.still[data-state="late"] canvas {
+  opacity: 0.25;
+  transition: opacity 0.2s 0.3s;
+}
+.still span {
+  position: absolute;
+  inset: 9px;
+  display: none;
+  place-content: center;
+  padding: 0 8px;
+  color: var(--on-film-dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.still[data-state="none"] .none,
+.still[data-state="failed"] .failed {
+  display: grid;
+}
+.still[data-state="failed"] canvas,
+.still[data-state="none"] canvas {
+  opacity: 0;
+}
+.still[data-state="failed"],
+.still[data-state="none"] {
+  background: linear-gradient(var(--film), var(--film)) content-box;
 }
 .tc {
-  font-family: var(--mono);
-  width: 118px;
-  text-align: center;
-}
-.tc-dur {
-  font-family: var(--mono);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: 500 17px var(--mono);
   color: var(--accent);
-  min-width: 90px;
 }
-.tracks {
+.tc:hover {
+  box-shadow: 0 1px 0 var(--edge);
+}
+.tc::placeholder {
+  color: var(--dim);
+}
+.nudge {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.nudge button {
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.short {
+  display: none;
+}
+@container (max-width: 226px) {
+  .long {
+    display: none;
+  }
+  .short {
+    display: inline;
+  }
+}
+
+/* transport: what plays on the left, the clip's controls in the middle, the preview's settings on the right */
+.transport {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 14px 24px 6px;
+}
+.controls,
+.tools {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
-.tracks select {
-  max-width: 220px;
+.tools {
+  justify-content: flex-end;
+  font-size: 14px;
+}
+.tools button {
+  padding: 0 10px;
+}
+.tools select {
+  width: 150px;
+}
+#playBtn {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+}
+#playBtn .i-stop,
+#playBtn.playing .i-play,
+#muteBtn .i-muted,
+#muteBtn[aria-pressed="true"] .i-sound {
+  display: none;
+}
+#playBtn.playing .i-stop,
+#muteBtn[aria-pressed="true"] .i-muted {
+  display: inline;
+}
+#muteBtn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+}
+.tc-main {
+  min-width: 7.6em;
+  text-align: center;
+  font: 500 24px var(--mono);
+  color: var(--play);
 }
 .check {
+  min-height: 44px;
   cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .info {
   color: var(--dim);
-  font-size: 12px;
-  margin-left: auto;
+  font-size: 13px;
 }
 .info b {
   color: var(--text);
@@ -360,7 +529,7 @@ canvas:focus-visible,
   border-radius: 4px;
   font-size: 11px;
   font-weight: 700;
-  margin-right: 6px;
+  margin-right: 8px;
   color: var(--badge-ink);
   background: var(--badge-direct);
 }
@@ -371,42 +540,138 @@ canvas:focus-visible,
   background: var(--badge-compat);
 }
 
+/* Height: timeline-draw.ts lays out its rows for exactly this. */
 .timeline-wrap {
   flex: none;
-  background: var(--panel);
-  padding: 0 16px 8px;
+  padding: 0 24px;
 }
 .timeline {
   display: block;
   width: 100%;
-  height: 92px;
-  border-radius: 6px;
-  background: var(--panel-2);
+  height: 128px;
   touch-action: none;
   cursor: crosshair;
 }
 
-.export {
+/* the clip, as a sentence */
+.say {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
-  padding: 10px 16px 14px;
-  background: var(--panel);
-  border-top: 1px solid var(--line);
+  gap: 12px 28px;
+  padding: 10px 24px 20px;
 }
-.export .grow {
+.words {
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
+  font-size: 20px;
+  line-height: 48px;
 }
-.export .grow input {
-  flex: 1;
+.words b {
+  font-weight: 600;
 }
-.export select,
-.tracks select {
-  max-width: 260px;
+.nb {
+  white-space: nowrap;
+}
+.words select,
+.words input {
+  min-height: 40px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.words select {
+  appearance: none;
+  field-sizing: content;
+  max-width: min(17em, 100% - 3.2em);
+}
+.words select:disabled {
+  opacity: 1;
+  border-bottom-color: transparent;
+}
+.words input {
+  width: 11em;
+  max-width: 100%;
   text-overflow: ellipsis;
+}
+@supports (field-sizing: content) {
+  .words input {
+    field-sizing: content;
+    width: auto;
+    min-width: 6em;
+    max-width: min(16em, 100%);
+  }
+}
+.words input::placeholder {
+  color: var(--dim);
+}
+.make {
+  position: relative;
+  flex: none;
+  min-width: 11.5em;
+  min-height: 54px;
+  padding: 0 28px;
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 18px;
+  font-weight: 650;
+}
+.make:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.make[aria-disabled="true"] {
+  cursor: progress;
+}
+.make i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: #fff;
+  opacity: 0.4;
+  transition: width 0.4s linear;
+}
+.make.done i {
+  display: none;
+}
+.make span {
+  position: relative;
+}
+
+/* toasts */
+.toasts {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 60;
+  align-items: center;
+}
+.toast {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 16px;
+  box-shadow: 0 10px 30px var(--shadow);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+}
+.toast.err {
+  border-color: var(--err);
+}
+.toast button {
+  min-height: 36px;
+  margin-left: 10px;
+  background: none;
+  color: var(--accent);
 }
 
 /* clips drawer */
@@ -417,7 +682,6 @@ canvas:focus-visible,
   bottom: 0;
   width: min(440px, 100vw);
   background: var(--panel);
-  border-left: 1px solid var(--line);
   z-index: 40;
   display: flex;
   flex-direction: column;
@@ -430,46 +694,38 @@ canvas:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 8px 12px 20px;
 }
 .drawer-head h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 24px;
-  font-weight: 400;
+  font-size: 22px;
+  font-weight: 600;
 }
 .clip-list {
   list-style: none;
   margin: 0;
-  padding: 8px;
+  padding: 0 20px 20px;
   overflow: auto;
   flex: 1;
 }
 .clip-list .empty-list {
   color: var(--dim);
-  padding: 16px;
-  text-align: center;
+  padding: 16px 0;
 }
 .clip {
   display: grid;
   grid-template-columns: 112px 1fr;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  margin-bottom: 8px;
-  background: var(--panel-2);
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
 }
 .clip .thumb {
   width: 112px;
   aspect-ratio: 16 / 9;
   background: var(--film) center / cover no-repeat;
-  border-radius: 5px;
   display: grid;
   place-items: center;
-  color: var(--dim);
-  font-size: 11px;
+  color: var(--on-film-dim);
+  font-size: 13px;
 }
 .clip .name {
   font-weight: 600;
@@ -479,11 +735,11 @@ canvas:focus-visible,
 }
 .clip .meta {
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 .clip .err {
   color: var(--err);
-  font-size: 12px;
+  font-size: 13px;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 5em;
@@ -493,33 +749,39 @@ canvas:focus-visible,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .clip .actions button,
 .clip .actions a {
-  font-size: 12px;
-  padding: 3px 8px;
-  min-height: 24px;
   display: inline-flex;
   align-items: center;
-  border-radius: 5px;
-  border: 1px solid var(--edge);
-  background: transparent;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--panel-2);
   color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
   text-decoration: none;
 }
+.clip .actions button:hover,
+.clip .actions a:hover {
+  background: var(--row-hover);
+}
 .clip .actions .copy {
-  border-color: var(--accent);
   color: var(--accent);
+  font-weight: 550;
+}
+.clip .actions .del {
+  background: none;
+  color: var(--dim);
 }
 .clip .actions .del:hover {
-  border-color: var(--err);
   color: var(--err);
 }
 .bar {
   height: 4px;
   background: var(--line);
-  border-radius: 2px;
   overflow: hidden;
   margin-top: 6px;
 }
@@ -544,61 +806,34 @@ canvas:focus-visible,
 }
 .modal-card {
   background: var(--panel);
-  border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 18px 22px;
-  max-width: 560px;
+  padding: 20px 24px;
+  max-width: 580px;
   width: 100%;
   max-height: 90vh;
   overflow: auto;
 }
 .modal-card h2 {
   margin: 0 0 10px;
-  font-family: var(--serif);
-  font-size: 26px;
-  font-weight: 400;
+  font-size: 22px;
+  font-weight: 600;
 }
 .modal-card td {
-  padding: 3px 10px 3px 0;
+  padding: 3px 12px 3px 0;
   vertical-align: top;
 }
 .modal-card td:first-child {
   white-space: nowrap;
 }
+.modal-card .dim {
+  margin-top: 12px;
+}
 kbd {
-  font: 600 11px var(--mono);
+  font: 600 12px var(--mono);
   background: var(--panel-2);
   border: 1px solid var(--line);
-  border-bottom-width: 2px;
   border-radius: 4px;
   padding: 1px 6px;
-}
-
-/* toasts */
-.toasts {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 60;
-  align-items: center;
-}
-.toast {
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 14px;
-  box-shadow: 0 10px 30px var(--shadow);
-  max-width: min(560px, calc(100vw - 32px));
-}
-.toast.err {
-  border-color: var(--err);
-}
-.toast .ghost {
-  margin-left: 10px;
 }
 
 /* Reduced motion: the spinner still says "loading", by pulsing instead of turning. */
@@ -614,44 +849,142 @@ kbd {
   .spinner {
     animation: pulse 0.9s ease-in-out infinite alternate;
   }
-  .bar > div {
+  .bar > div,
+  .make i,
+  .still canvas {
     transition: none;
   }
 }
 
-@media (max-width: 760px) {
+/* Not enough width for the transport on one line: its controls first, what surrounds them underneath. */
+@media (max-width: 1400px) {
+  .transport {
+    grid-template-columns: 1fr auto;
+  }
+  .controls {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: center;
+  }
+}
+
+/* Phones and narrow windows: the film, its two ends side by side, then the page scrolls. */
+@media (max-width: 860px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+  }
   .topbar {
-    padding: 8px 12px;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 8px 16px 12px;
   }
-  .brand {
-    display: none;
+  .search {
+    order: 3;
+    flex: 1 1 100%;
   }
-  .transport,
-  .export {
-    padding-left: 12px;
-    padding-right: 12px;
+  .top-buttons {
+    margin-right: -4px;
   }
-  .timeline-wrap {
-    padding: 0 12px 8px;
+  .stage {
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    gap: 14px 12px;
+    padding: 0 16px;
+  }
+  .view-cell {
+    grid-column: 1 / -1;
+    order: -1;
+    container-type: normal;
+    display: block;
+    margin: 0 -16px;
+  }
+  .viewer {
+    width: 100%;
+  }
+  .nudge button,
+  .tc {
+    min-height: 44px;
+  }
+  .edge {
+    gap: 4px;
+  }
+  .editor > .transport {
+    display: contents;
+  }
+  .controls {
+    order: 1;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding: 14px 16px 6px;
   }
   .tc-main {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    font-size: 22px;
+    text-align: left;
+  }
+  #playClipBtn {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  #playBtn {
+    min-width: 64px;
+  }
+  .timeline-wrap {
+    order: 2;
+    padding: 0 16px;
+  }
+  .tools {
+    order: 3;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 10px 16px 0;
+  }
+  .tools select {
+    flex: 1 0 70%;
+    min-height: 44px;
     font-size: 16px;
-    min-width: 0;
+  }
+  #muteBtn {
+    order: 1;
+    padding: 0;
+  }
+  #zoomBtn,
+  .check {
+    order: 2;
+  }
+  #zoomBtn {
+    padding: 0;
+  }
+  .say {
+    order: 4;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px 16px 20px;
+  }
+  .words {
+    font-size: 18px;
+    line-height: 50px;
+  }
+  .words select,
+  .words input {
+    min-height: 44px;
   }
   .info {
-    margin-left: 0;
+    order: 5;
+    padding: 0 16px 24px;
   }
-  .export label,
-  .tracks label {
-    max-width: 100%;
+  .clip .actions button,
+  .clip .actions a {
+    min-height: 44px;
   }
-  .export select,
-  .tracks select {
-    max-width: calc(100vw - 150px);
-  }
-  .export .grow {
-    flex: 1 1 100%;
-    min-width: 0;
+}
+@media (max-width: 480px) {
+  /* Keyboard shortcuts, on a phone. */
+  #helpBtn {
+    display: none;
   }
 }

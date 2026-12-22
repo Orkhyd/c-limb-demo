@@ -1,5 +1,5 @@
 import type { Clip, ClipOptions } from "../src/types.ts";
-import { DEMO_FILMS, FILM_BY_ID, posterForTime } from "./catalog.ts";
+import { DEMO_FILMS, type DemoFilm, FILM_BY_ID, posterForTime } from "./catalog.ts";
 import type { DemoHandler } from "./kit/fetch-bridge.ts";
 import type { Database } from "./kit/sqlite.ts";
 
@@ -22,10 +22,12 @@ type ClipRow = {
 };
 
 type MarkerRow = {
+  id: number;
   position: number;
   by_name: string;
-  label: string;
 };
+
+export type StillFrame = (film: DemoFilm, frame: number, signal: AbortSignal) => Promise<Blob | null>;
 
 const ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const RENDER_MS = 1400;
@@ -187,7 +189,7 @@ function advanceActiveClips(db: Database, now: number): void {
   }
 }
 
-export function createDemoBackend(db: Database, nowFn: () => number = () => Date.now()): DemoHandler {
+export function createDemoBackend(db: Database, still: StillFrame, nowFn: () => number = () => Date.now()): DemoHandler {
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -232,11 +234,25 @@ export function createDemoBackend(db: Database, nowFn: () => number = () => Date
     const markerMatch = /^\/api\/movie\/([^/]+)\/markers$/.exec(path);
     if (method === "GET" && markerMatch) {
       const movieId = decodeURIComponent(markerMatch[1]);
-      if (!FILM_BY_ID.has(movieId)) return error(404, "movie not found");
+      const film = FILM_BY_ID.get(movieId);
+      if (!film) return error(404, "movie not found");
       const rows = db
-        .query<MarkerRow, [string]>("SELECT position, by_name, label FROM markers WHERE movie_id = ? ORDER BY position ASC")
+        .query<MarkerRow, [string]>("SELECT id, position, by_name FROM markers WHERE movie_id = ? ORDER BY position ASC")
         .all(movieId);
-      return json(rows.map((r) => ({ position: r.position, by: r.by_name, label: r.label })));
+      const { fps } = film.info.video;
+      return json(
+        rows.map((r) => ({ id: r.id, position: r.position, frame: Math.round(r.position * fps), name: r.by_name, created: 0 })),
+      );
+    }
+
+    const stillMatch = /^\/api\/movie\/([^/]+)\/still\/(\d{1,8})$/.exec(path);
+    if (method === "GET" && stillMatch) {
+      const film = FILM_BY_ID.get(decodeURIComponent(stillMatch[1]));
+      if (!film) return error(404, "movie not found");
+      const frame = Number(stillMatch[2]);
+      if (frame >= film.info.duration * film.info.video.fps) return error(400, "no such frame");
+      const picture = await still(film, frame, req.signal);
+      return picture ? new Response(picture, { headers: { "content-type": "image/jpeg" } }) : error(503, "request given up");
     }
 
     const subMatch = /^\/api\/movie\/([^/]+)\/subs\/([^/]+)$/.exec(path);

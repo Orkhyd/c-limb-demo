@@ -48,6 +48,38 @@ export function tickStep(secPerPx: number, fps: number) {
 /** Unlabelled tick interval between two labelled ones. */
 export const minorStep = (step: number, fps: number) => (step < 1 ? step / (step >= 5 / fps ? 5 : 1) : step / 5);
 
+/** One picture of the strip: the frame it starts on, and where it sits. */
+export type Slot = { frame: number; x: number; width: number };
+
+/** Frames per picture: a power of two, so that zooming in keeps every other picture, at least `minWidth` px wide each. */
+export function stripStep(secPerPx: number, fps: number, minWidth: number) {
+  let step = 1;
+  while (step / fps / secPerPx < minWidth) step *= 2;
+  return step;
+}
+
+/** The pictures that cover the view. They start on multiples of `step`, so panning slides them instead of changing them. */
+export function stripSlots(view: View, width: number, fps: number, duration: number, step: number): Slot[] {
+  const out: Slot[] = [];
+  const slotWidth = xOf(view, width, view.start + step / fps);
+  if (!(slotWidth > 0)) return out;
+  const end = Math.min(view.end, duration);
+  for (let f = Math.floor((view.start * fps) / step + 1e-6) * step; f / fps < end; f += step) {
+    out.push({ frame: f, x: xOf(view, width, f / fps), width: slotWidth });
+  }
+  return out;
+}
+
+/** The clip with a third of its length around it, or a minute around the mark (or the playhead) when it has one end only. */
+export function clipView(inT: number | null, outT: number | null, playhead: number, duration: number, fps: number): View {
+  if (inT != null && outT != null) {
+    const pad = (outT - inT) / 3;
+    return clampView({ start: inT - pad, end: outT + pad }, duration, fps);
+  }
+  const t = inT ?? outT ?? playhead;
+  return clampView({ start: t - 30, end: t + 30 }, duration, fps);
+}
+
 /** Which handle (if any) is under `x`; the nearer one wins when they overlap. */
 export function hitHandle(x: number, inX: number | null, outX: number | null, tolerance: number): "in" | "out" | null {
   const da = inX == null ? Number.POSITIVE_INFINITY : Math.abs(x - inX);

@@ -19,80 +19,118 @@
     <header class="topbar">
       <div class="brand"><span class="name">c<span class="dash">-</span>limb</span></div>
       <div class="search" id="search">
-        <input id="q" type="search" placeholder="Search movies…  (Ctrl+K)" autocomplete="off" spellcheck="false"
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" /><path d="m12 12 5 5" /></svg>
+        <input id="q" type="search" placeholder="Search movies" title="Search movies (Ctrl+K)" autocomplete="off" spellcheck="false"
           role="combobox" aria-label="Search movies" aria-autocomplete="list" aria-controls="results" aria-expanded="false" />
         <div id="results" class="results" role="listbox" aria-label="Movies" hidden></div>
       </div>
-      <button type="button" id="themeBtn" class="ghost" aria-pressed="false">Rose</button>
-      <button type="button" id="helpBtn" class="ghost" title="Keyboard shortcuts (?)">?</button>
-      <button type="button" id="clipsBtn" class="ghost">Clips <span id="clipsCount" class="pill" hidden></span></button>
+      <div class="top-buttons">
+        <button type="button" id="themeBtn" class="quiet" aria-pressed="false">Rose</button>
+        <button type="button" id="helpBtn" class="quiet" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+        <button type="button" id="clipsBtn">Clips <b id="clipsCount" hidden></b><span id="clipsActive" class="pill" hidden></span></button>
+      </div>
     </header>
 
     <main class="editor">
-      <section class="viewer" id="viewer">
-        <!-- biome-ignore lint/a11y/useMediaCaption: this is the editor's player; subtitle tracks are attached dynamically from the Subtitles menu -->
-        <video id="video" playsinline preload="auto" aria-label="Preview"></video>
-        <div class="empty" id="empty">
-          <p>Search a movie to start.</p>
-          <p class="dim">The video stream is played as-is: no re-encoding until you export a clip.</p>
-        </div>
-        <div class="shuttle" id="shuttle" hidden></div>
-        <div class="banner" id="banner" hidden></div>
-        <pre class="diag" id="diag" hidden></pre>
-        <div class="spinner" id="spinner" hidden></div>
-      </section>
+      <div class="stage">
+        <section class="edge in" aria-labelledby="inTitle">
+          <h2 id="inTitle">First frame</h2>
+          <button type="button" id="stillIn" class="still" data-state="none" aria-label="Go to the first frame" title="Go to the first frame (Shift+I)" disabled>
+            <canvas aria-hidden="true"></canvas><span class="none">Not chosen yet</span><span class="failed">No picture of this frame</span>
+          </button>
+          <input id="tcIn" class="tc" placeholder="--:--:--:--" aria-label="First frame, timecode" autocomplete="off" spellcheck="false" />
+          <div class="nudge">
+            <button type="button" id="inEarlier" aria-label="First frame: 1 frame earlier" disabled><span class="long">1 frame earlier</span><span class="short">Earlier</span></button>
+            <button type="button" id="inLater" aria-label="First frame: 1 frame later" disabled>Later</button>
+          </div>
+        </section>
 
-      <section class="transport" id="transport">
-        <div class="tc-main" id="tcNow" title="Playhead">00:00:00:00</div>
-        <div class="tc-group">
-          <label>In <input id="tcIn" class="tc" placeholder="--:--:--:--" spellcheck="false" /></label>
-          <label>Out <input id="tcOut" class="tc" placeholder="--:--:--:--" spellcheck="false" /></label>
-          <span class="tc-dur" id="tcDur" title="Clip duration">—</span>
+        <div class="view-cell">
+          <section class="viewer" id="viewer" aria-label="Viewer">
+            <!-- biome-ignore lint/a11y/useMediaCaption: this is the editor's player; subtitle tracks are attached dynamically from the Subtitles menu -->
+            <video id="video" playsinline preload="auto" aria-label="Preview"></video>
+            <div class="empty" id="empty">
+              <p>Search a movie to start.</p>
+              <p class="dim">It plays as it is. Nothing is encoded again until you create a clip.</p>
+            </div>
+            <div class="shuttle" id="shuttle" hidden></div>
+            <div class="banner" id="banner" hidden></div>
+            <pre class="diag" id="diag" hidden></pre>
+            <div class="spinner" id="spinner" hidden></div>
+          </section>
         </div>
-        <div class="tracks">
-          <label>Audio <select id="audioSel" disabled></select></label>
-          <label>Subtitles <select id="subSel" disabled></select></label>
-          <label class="check" title="Transcode the preview to 720p H.264 for browsers that can't decode the source (HEVC, XviD…). Exports always use the original file.">
+
+        <section class="edge out" aria-labelledby="outTitle">
+          <h2 id="outTitle">Last frame</h2>
+          <button type="button" id="stillOut" class="still" data-state="none" aria-label="Go to the last frame" title="Go to the last frame (Shift+O)" disabled>
+            <canvas aria-hidden="true"></canvas><span class="none">Not chosen yet</span><span class="failed">No picture of this frame</span>
+          </button>
+          <input id="tcOut" class="tc" placeholder="--:--:--:--" aria-label="Last frame, timecode" autocomplete="off" spellcheck="false" />
+          <div class="nudge">
+            <button type="button" id="outEarlier" aria-label="Last frame: 1 frame earlier" disabled><span class="long">1 frame earlier</span><span class="short">Earlier</span></button>
+            <button type="button" id="outLater" aria-label="Last frame: 1 frame later" disabled>Later</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="transport" id="transport" aria-label="Playback">
+        <div class="info" id="info"></div>
+        <div class="controls">
+          <button type="button" id="startBtn" title="Make this the first frame (I)" disabled>Start here</button>
+          <button type="button" id="playBtn" aria-label="Play" title="Play or stop (Space)" disabled>
+            <svg class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17L20 12z" /></svg>
+            <svg class="i-stop" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+          </button>
+          <div class="tc-main" id="tcNow" title="The frame on screen">00:00:00:00</div>
+          <button type="button" id="playClipBtn" title="Play from the first to the last frame (/)" disabled>Play clip</button>
+          <button type="button" id="endBtn" title="Make this the last frame (O)" disabled>End here</button>
+        </div>
+        <div class="tools">
+          <button type="button" id="zoomBtn" class="quiet" title="Zoom the timeline to the clip, or back to the whole film (Z)" disabled>Zoom to clip</button>
+          <select id="subSel" aria-label="Subtitles on screen" disabled><option value="">Subtitles off</option></select>
+          <label class="check" title="Show the preview as 720p H.264, for browsers that can't decode the film (HEVC, XviD…). Clips always come from the original file.">
             <input type="checkbox" id="compat" disabled /> Compat
           </label>
-          <button type="button" id="muteBtn" class="ghost small" title="Mute (M)" aria-label="Mute" aria-pressed="false">🔊</button>
+          <button type="button" id="muteBtn" class="quiet" title="Mute (M)" aria-label="Mute" aria-pressed="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="i-sound" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /><path class="i-muted" d="m16 9.5 5 5m0-5-5 5" /></svg>
+          </button>
         </div>
-        <div class="info" id="info"></div>
       </section>
 
       <section class="timeline-wrap">
         <canvas id="timeline" class="timeline" role="img"
-          aria-label="Timeline. Drag the handles to set in and out, click to play from there, drag to scrub. Keyboard: I and O set in and out, arrows step frames, J K L shuttle."></canvas>
+          aria-label="Timeline. Drag the brackets to set the first and last frame, click to play from there, drag to scrub. Keyboard: I and O set the first and last frame, arrows step frames, J K L shuttle."></canvas>
       </section>
 
-      <section class="export" id="exportPanel">
-        <label class="grow">Name <input id="clipName" placeholder="Clip name" maxlength="200" /></label>
-        <label>Burn subtitles <select id="burnSel" disabled><option value="">None</option></select></label>
-        <label>Resolution
-          <select id="resSel">
-            <option value="">Source</option>
+      <form class="say" id="exportPanel" aria-label="Save the clip">
+        <p class="words">
+          Save <b id="tcDur">the clip</b> as
+          <input id="clipName" aria-label="Clip name" placeholder="its name" maxlength="200" autocomplete="off" />
+          <span class="nb">in <select id="resSel" aria-label="Resolution">
             <option value="1080">1080p</option>
             <option value="720" selected>720p</option>
             <option value="480">480p</option>
-          </select>
-        </label>
-        <label>Max size
-          <select id="sizeSel">
-            <option value="" selected>No limit</option>
-            <option value="10">10 MB</option>
-            <option value="25">25 MB</option>
-            <option value="50">50 MB</option>
-            <option value="100">100 MB</option>
-          </select>
-        </label>
-        <button type="button" id="exportBtn" class="primary" disabled title="Ctrl+Enter">Create clip</button>
-      </section>
+            <option value="">source size</option>
+          </select>,</span>
+          <span class="nb">kept <select id="sizeSel" aria-label="Size limit">
+            <option value="" selected>at any size</option>
+            <option value="10">under 10 MB</option>
+            <option value="25">under 25 MB</option>
+            <option value="50">under 50 MB</option>
+            <option value="100">under 100 MB</option>
+          </select>,</span>
+          <span class="nb">with <select id="burnSel" aria-label="Subtitles in the clip" disabled><option value="">no subtitles</option></select></span>
+          <span class="nb">and <select id="audioSel" aria-label="Sound" disabled><option value="">its sound</option></select></span>
+        </p>
+        <button type="submit" id="exportBtn" class="make" disabled title="Ctrl+Enter"><i id="exportFill"></i><span id="exportLabel">Create clip</span></button>
+        <p id="exportStatus" class="sr" role="status"></p>
+      </form>
     </main>
 
     <aside class="drawer" id="drawer" hidden>
       <div class="drawer-head">
         <h2>Clips</h2>
-        <button type="button" id="drawerClose" class="ghost" title="Close (Esc)">✕</button>
+        <button type="button" id="drawerClose" class="quiet" title="Close (Esc)">Close</button>
       </div>
       <ul id="clipList" class="clip-list"></ul>
     </aside>
@@ -108,20 +146,21 @@
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>One frame back / forward</td></tr>
           <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>One second back / forward</td></tr>
           <tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
-          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Set in / out at the playhead</td></tr>
-          <tr><td><kbd>Shift</kbd> + <kbd>I</kbd> / <kbd>O</kbd></td><td>Go to in / out</td></tr>
-          <tr><td><kbd>Alt</kbd> + <kbd>X</kbd></td><td>Clear in and out</td></tr>
-          <tr><td><kbd>/</kbd></td><td>Play from in to out</td></tr>
+          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Make this the first / last frame</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>I</kbd> / <kbd>O</kbd></td><td>Go to the first / last frame</td></tr>
+          <tr><td><kbd>Alt</kbd> + <kbd>X</kbd></td><td>Clear both</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Play the clip, first to last frame</td></tr>
           <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Go to start / end</td></tr>
           <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Previous / next watch room marker</td></tr>
           <tr><td><kbd>=</kbd> / <kbd>-</kbd></td><td>Zoom timeline in / out (also mouse wheel)</td></tr>
-          <tr><td><kbd>Shift</kbd> + <kbd>Z</kbd></td><td>Zoom timeline to fit</td></tr>
+          <tr><td><kbd>Z</kbd></td><td>Zoom to the clip, or back to the whole film</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>Z</kbd></td><td>Whole film</td></tr>
           <tr><td><kbd>M</kbd></td><td>Mute</td></tr>
           <tr><td><kbd>Shift</kbd> + <kbd>D</kbd></td><td>Playback diagnostics (mode, buffer, dropped frames, recent events)</td></tr>
           <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Search</td></tr>
-          <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Create clip</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Create clip, then copy its link</td></tr>
         </table>
-        <p class="dim">Timeline: drag the handles to set in / out, click elsewhere to play from there, drag to scrub, wheel to zoom, Shift+wheel to pan, drag the strip at the bottom to move around.</p>
+        <p class="dim">Timeline: drag the brackets to move the first and last frame, click elsewhere to play from there, drag to scrub, wheel or pinch to zoom, Shift+wheel or two fingers to pan, drag the thin bar at the bottom to move around.</p>
       </div>
     </div>
 

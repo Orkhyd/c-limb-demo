@@ -10,6 +10,12 @@ export const withIn = (m: Marks, f: number | null): Marks => ({ inF: f, outF: f 
 /** Setting the out point before the in point clears the in point. */
 export const withOut = (m: Marks, f: number | null): Marks => ({ inF: f != null && m.inF != null && m.inF > f ? null : m.inF, outF: f });
 
+/** One mark moved by `by` frames; it stops at the other mark and at the ends of the film. */
+export function nudged(m: Marks, which: "in" | "out", by: number, lastFrame: number): Marks {
+  if (which === "in") return m.inF == null ? m : { ...m, inF: clamp(m.inF + by, 0, m.outF ?? lastFrame) };
+  return m.outF == null ? m : { ...m, outF: clamp(m.outF + by, m.inF ?? 0, lastFrame) };
+}
+
 /**
  * Seconds sent to the server for an export. Half a frame of margin on both sides: ffmpeg keeps frames with
  * pts >= start, and ms-rounded timestamps would otherwise drop the in frame or add one after the out frame.

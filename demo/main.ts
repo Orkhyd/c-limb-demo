@@ -2,6 +2,7 @@ import type { Clip } from "../src/types.ts";
 import { createDemoBackend, prepareDemoDb } from "./backend.ts";
 import { FILM_BY_ID } from "./catalog.ts";
 import { startDemo } from "./kit/index.ts";
+import { createDemoStills } from "./stills.ts";
 
 const DEFAULT_HASH = "#m=nocturne-station-9&i=144&o=432";
 
@@ -46,10 +47,10 @@ function createClipPreviewModal(): { open: (clipId: string) => Promise<void> } {
     <div class="demo-clip-card" role="dialog" aria-modal="true" aria-labelledby="demoClipTitle">
       <div class="demo-clip-head">
         <div>
-          <span class="demo-clip-kicker">Discord Share Preview · /c/</span>
+          <span class="demo-clip-kicker">What Discord shows from the link</span>
           <h2 id="demoClipTitle"></h2>
         </div>
-        <button type="button" class="ghost" id="demoClipClose" aria-label="Close preview">✕</button>
+        <button type="button" class="quiet" id="demoClipClose">Close</button>
       </div>
       <div class="demo-clip-stage">
         <video id="demoClipVideo" controls playsinline></video>
@@ -57,7 +58,7 @@ function createClipPreviewModal(): { open: (clipId: string) => Promise<void> } {
       <div class="demo-clip-meta" id="demoClipMeta"></div>
       <div class="demo-clip-actions">
         <a id="demoClipDownload" class="demo-clip-link" download>Download source reel (.mp4)</a>
-        <button type="button" class="ghost" id="demoClipCopy">Copy demo page link</button>
+        <button type="button" id="demoClipCopy">Copy demo page link</button>
       </div>
     </div>
   `;
@@ -143,7 +144,7 @@ await startDemo({
   storageKey: "c-limb-demo:db:v1",
   wasmUrl: "/sql-wasm.wasm",
   prepare: prepareDemoDb,
-  createHandler: (db) => createDemoBackend(db),
+  createHandler: (db) => createDemoBackend(db, createDemoStills()),
 });
 
 installVideoSrcRewrite();

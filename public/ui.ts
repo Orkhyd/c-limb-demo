@@ -32,7 +32,7 @@ export function toast(
   return remove;
 }
 
-export async function copyText(text: string) {
+export async function copyText(text: string, done = "Link copied") {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -50,7 +50,7 @@ export async function copyText(text: string) {
       return;
     }
   }
-  toast("Link copied");
+  toast(done);
 }
 
 /** fetch + JSON; non-2xx responses throw with the server's `{ error }` message. */

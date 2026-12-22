@@ -42,6 +42,7 @@ cpSync(wasm, join(OUT, "sql-wasm.wasm"));
 
 let html = readFileSync(join(ROOT, "public/index.html"), "utf8");
 const replacements: [string, string][] = [
+  ["script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"],
   ['<link rel="stylesheet" href="./style.css" />', '<link rel="stylesheet" href="./style.css" />\n    <link rel="stylesheet" href="./demo.css" />'],
   ['<script type="module" src="./app.ts"></script>', '<script type="module" src="./demo.js"></script>'],
 ];

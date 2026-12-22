@@ -11,10 +11,11 @@ export function initSearch(onPick: (id: string) => void) {
   let activeHit = 0;
   let searchSeq = 0;
   let searchTimer = 0;
+  /** The open film: the field reads its title whenever nobody is searching. */
+  let openTitle = "";
 
-  async function doSearch() {
+  async function doSearch(q = qInput.value) {
     const seq = ++searchSeq;
-    const q = qInput.value;
     const list = await api<Hit[]>(`/api/search?q=${encodeURIComponent(q)}`).catch(() => []);
     if (seq !== searchSeq) return;
     hits = list;
@@ -38,7 +39,7 @@ export function initSearch(onPick: (id: string) => void) {
         e.stopPropagation();
         toast("Rescanning…");
         await api("/api/rescan", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
-        doSearch();
+        doSearch(q);
       });
       return;
     }
@@ -54,16 +55,28 @@ export function initSearch(onPick: (id: string) => void) {
 
   function pickHit(h: Hit) {
     setOpen(false);
-    qInput.value = h.title;
     qInput.blur();
     onPick(h.id);
   }
 
   qInput.addEventListener("input", () => {
     clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(doSearch, 120);
+    searchTimer = window.setTimeout(() => doSearch(), 120);
   });
-  qInput.addEventListener("focus", () => doSearch());
+  // Typing replaces the open film's title. Safari drops the selection when the click that gave the focus ends.
+  let justFocused = false;
+  qInput.addEventListener("focus", () => {
+    justFocused = true;
+    qInput.select();
+    doSearch();
+  });
+  qInput.addEventListener("mouseup", (e) => {
+    if (justFocused) e.preventDefault();
+    justFocused = false;
+  });
+  qInput.addEventListener("blur", () => {
+    if (openTitle) qInput.value = openTitle;
+  });
   qInput.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -92,6 +105,10 @@ export function initSearch(onPick: (id: string) => void) {
   });
 
   return {
+    showOpen(title: string) {
+      openTitle = title;
+      if (document.activeElement !== qInput) qInput.value = title;
+    },
     focus() {
       qInput.focus();
       qInput.select();

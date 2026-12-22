@@ -62,18 +62,29 @@ export function clipItemHtml(c: Clip) {
       </div></li>`;
 }
 
+/** What the page does with the clips each time they are read. */
+export type ClipsHooks = {
+  onClips: (clips: Clip[]) => void;
+  /** The page already shows this clip's end by itself: no toast. */
+  shows: (id: string) => boolean;
+};
+
+let hooks: ClipsHooks;
 let drawer: HTMLElement;
 let clipList: HTMLUListElement;
 let clipsCount: HTMLElement;
+let clipsActive: HTMLElement;
 let clips: Clip[] = [];
 let clipsTimer = 0;
 /** Clips queued from this tab: a toast announces when each one is ready or failed. */
 const announced = new Set<string>();
 
-export function initClipsDrawer() {
+export function initClipsDrawer(pageHooks: ClipsHooks) {
+  hooks = pageHooks;
   drawer = $("drawer");
   clipList = $<HTMLUListElement>("clipList");
   clipsCount = $("clipsCount");
+  clipsActive = $("clipsActive");
 
   clipList.addEventListener("click", async (e) => {
     const t = e.target as HTMLElement;
@@ -97,13 +108,12 @@ export function closeDrawer() {
   drawer.hidden = true;
 }
 
-/** POST the export; throws with the server's message when it is refused. */
+/** POST the export and follow it; throws with the server's message when it is refused. */
 export async function queueClip(req: ClipRequest) {
   const clip = await postJson<Clip>("/api/clips", req);
   announced.add(clip.id);
-  toast("Clip queued — rendering…");
-  drawer.hidden = false;
-  await refreshClips();
+  void refreshClips();
+  return clip;
 }
 
 export async function refreshClips() {
@@ -112,9 +122,13 @@ export async function refreshClips() {
   } catch {
     return;
   }
+  // Before the page hears of a failure: once told, it no longer shows that clip.
+  const shown = new Set(clips.filter((c) => c.status === "done" && hooks.shows(c.id)).map((c) => c.id));
+  hooks.onClips(clips);
   for (const c of clips) {
     if (announced.has(c.id) && (c.status === "done" || c.status === "error")) {
       announced.delete(c.id);
+      if (shown.has(c.id)) continue;
       if (c.status === "done") toast(`“${c.name}” is ready`, { action: { label: "Copy link", fn: () => copyText(c.videoUrl) } });
       else toast(`“${c.name}” failed: ${c.error}`, { error: true });
     }
@@ -126,9 +140,11 @@ export async function refreshClips() {
 
 function renderClips() {
   const active = clips.filter(isActive).length;
-  clipsCount.hidden = active === 0;
-  clipsCount.textContent = String(active);
+  clipsCount.hidden = clips.length === 0;
+  clipsCount.textContent = String(clips.length);
+  clipsActive.hidden = active === 0;
+  clipsActive.textContent = `${active} rendering`;
   clipList.innerHTML = clips.length
     ? clips.map(clipItemHtml).join("")
-    : `<li class="empty-list">No clips yet. Set in / out and press “Create clip”.</li>`;
+    : `<li class="empty-list">No clips yet. Pick a first and a last frame, then press “Create clip”.</li>`;
 }

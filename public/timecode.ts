@@ -26,6 +26,15 @@ export function fmtDuration(sec: number) {
   return `${m}:${(sec - m * 60).toFixed(2).padStart(5, "0")}`;
 }
 
+/** A clip's length as said in a sentence: "6.3 seconds", "2 min 05.4 s". */
+export function fmtLength(sec: number) {
+  const s = Math.round(sec * 10) / 10;
+  if (s < 0.1) return "1 frame";
+  if (s < 60) return s === 1 ? "1 second" : `${s} seconds`;
+  const m = Math.floor(s / 60);
+  return `${m} min ${(s - m * 60).toFixed(1).padStart(4, "0")} s`;
+}
+
 /** Accepts HH:MM:SS:FF, HH:MM:SS(.mmm), MM:SS(.mmm) or plain seconds. */
 export function parseTimecode(str: string, fps: number): number | null {
   const s = str.trim().replace(",", ".");

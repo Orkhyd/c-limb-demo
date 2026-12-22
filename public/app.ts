@@ -3,23 +3,29 @@
 import type { MovieInfo } from "../src/types.ts";
 import { closeDrawer, initClipsDrawer, queueClip, refreshClips } from "./clips-drawer.ts";
 import { type DiagEvent, diagnosticsLines, pushEvent } from "./diagnostics.ts";
-import { dragInFrame, dragOutFrame, exportRange, nextShuttleRate, withIn, withOut } from "./editing.ts";
+import { dragInFrame, dragOutFrame, exportRange, nextShuttleRate, nudged, withIn, withOut } from "./editing.ts";
+import { initExportButton } from "./export-button.ts";
 import { esc } from "./html.ts";
+import { createPictures, type Wanted } from "./pictures.ts";
 import { createPlayer } from "./player.ts";
 import { initSearch } from "./search.ts";
 import { initSubtitlePreview, removeSubTracks } from "./subtitle-preview.ts";
 import { initThemeToggle } from "./theme.ts";
-import { clamp, fmtDuration, fmtShortTime, fmtTimecode, frameAt, lastFrameOf, parseTimecode } from "./timecode.ts";
+import { clamp, fmtLength, fmtShortTime, fmtTimecode, frameAt, lastFrameOf, parseTimecode } from "./timecode.ts";
 import { drawTimeline, OV_Y, RULER_H, readTimelinePalette, timelineKey } from "./timeline-draw.ts";
 import {
   clampView,
+  clipView,
   fitView,
   followView,
   hitHandle,
   hitMarker,
   nextMarker,
   panView,
+  type Slot,
   span,
+  stripSlots,
+  stripStep,
   tAt,
   type View,
   xOf,
@@ -49,11 +55,16 @@ const clipName = $<HTMLInputElement>("clipName");
 const burnSel = $<HTMLSelectElement>("burnSel");
 const resSel = $<HTMLSelectElement>("resSel");
 const sizeSel = $<HTMLSelectElement>("sizeSel");
-const exportBtn = $<HTMLButtonElement>("exportBtn");
+const startBtn = $<HTMLButtonElement>("startBtn");
+const playBtn = $<HTMLButtonElement>("playBtn");
+const playClipBtn = $<HTMLButtonElement>("playClipBtn");
+const endBtn = $<HTMLButtonElement>("endBtn");
+const zoomBtn = $<HTMLButtonElement>("zoomBtn");
 const helpEl = $("help");
 const helpCard = helpEl.querySelector<HTMLElement>(".modal-card");
 
 // ───────────────────────── state ─────────────────────────
+type Marker = { position: number; frame: number; name: string };
 let movie: MovieInfo | null = null;
 let fps = 24;
 let duration = 0;
@@ -67,7 +78,7 @@ let kHeld = false;
 let playUntil: number | null = null;
 let userMuted = false;
 let view: View = fitView(0);
-let markers: { position: number; frame: number }[] = []; // watch room markers of the open film (from limb-rum, via the server)
+let markers: Marker[] = []; // watch room markers of the open film (from limb-rum, via the server)
 let markerSeq = 0;
 
 // ───────────────────────── time helpers ─────────────────────────
@@ -149,6 +160,11 @@ async function openMovie(id: string, restore?: { inF?: number; outF?: number }) 
   clipName.value = "";
   clipName.placeholder = info.title;
   document.title = `${info.title} — c-limb`;
+  search.showOpen(info.title);
+  pictures.reset();
+  shownFrame = null;
+  setFilmShape(info.video.width, info.video.height);
+  for (const b of [startBtn, playBtn, endBtn, zoomBtn]) b.disabled = false;
   fillTrackSelects(info);
   updateHash();
   updateInOut();
@@ -164,7 +180,7 @@ async function refreshMarkers() {
   if (!m) return;
   const seq = ++markerSeq;
   try {
-    const list = await api<{ position: number; frame: number }[]>(`/api/movie/${m.id}/markers`);
+    const list = await api<Marker[]>(`/api/movie/${m.id}/markers`);
     if (seq !== markerSeq || movie?.id !== m.id) return;
     markers = list;
     renderCanvasLabel();
@@ -173,7 +189,10 @@ async function refreshMarkers() {
   }
 }
 
-window.setInterval(() => void refreshMarkers(), MARKERS_EVERY_MS);
+window.setInterval(() => {
+  void refreshMarkers();
+  pictures.retry();
+}, MARKERS_EVERY_MS);
 
 /** The canvas is an image to assistive technology: its label says what the ticks under the ruler are. */
 function renderCanvasLabel() {
@@ -185,10 +204,13 @@ function renderCanvasLabel() {
 function fillTrackSelects(m: MovieInfo) {
   audioSel.innerHTML = audioOptions(m.audio, audioIdx);
   audioSel.disabled = m.audio.length < 2;
+  audioSel.title = m.audio.length === 1 ? "The film has one sound track" : "";
   subSel.innerHTML = previewSubtitleOptions(m.subtitles);
   subSel.disabled = !m.subtitles.some((s) => s.text);
   burnSel.innerHTML = burnSubtitleOptions(m.subtitles);
   burnSel.disabled = !m.subtitles.length;
+  burnSel.title = m.subtitles.length ? "" : "The film has no subtitles";
+  subSel.title = subSel.disabled ? "No subtitles that can be shown over the preview" : "";
   removeSubTracks();
 }
 
@@ -355,6 +377,8 @@ function setShuttle(rate: number) {
     revLast = performance.now();
     revRaf = requestAnimationFrame(reverseTick);
   }
+  playBtn.classList.toggle("playing", shuttle !== 0);
+  playBtn.setAttribute("aria-label", shuttle ? "Stop" : "Play");
   shuttleEl.hidden = shuttle === 0 || shuttle === 1;
   shuttleEl.textContent = shuttle < 0 ? `◀◀ ${-shuttle}×` : `▶▶ ${shuttle}×`;
 }
@@ -377,7 +401,6 @@ function stepFrames(n: number) {
 function toggleMute() {
   userMuted = !userMuted;
   video.muted = userMuted || Math.abs(shuttle) > 2 || shuttle < 0;
-  muteBtn.textContent = userMuted ? "🔇" : "🔊";
   muteBtn.setAttribute("aria-pressed", String(userMuted));
 }
 muteBtn.addEventListener("click", toggleMute);
@@ -391,12 +414,38 @@ function setMarks(m: { inF: number | null; outF: number | null }) {
 const setIn = (f: number | null) => setMarks(withIn({ inF, outF }, f));
 const setOut = (f: number | null) => setMarks(withOut({ inF, outF }, f));
 
+/** One frame earlier or later: the viewer shows the frame it lands on. */
+function nudge(which: "in" | "out", by: number) {
+  setShuttle(0);
+  setMarks(nudged({ inF, outF }, which, by, lastFrame()));
+  goTo(which === "in" ? inF : outF);
+}
+
+function goTo(f: number | null) {
+  if (f == null) return;
+  setShuttle(0);
+  seekFrame(f);
+}
+
+function playClip() {
+  if (inF == null || outF == null) return;
+  seekFrame(inF);
+  playUntil = outEndT();
+  setShuttle(1);
+}
+
 function updateInOut() {
   tcIn.value = inF == null ? "" : fmtTC(inT());
   tcOut.value = outF == null ? "" : fmtTC(timeOf(outF));
-  tcDur.textContent = inF != null && outF != null ? fmtDuration((outF - inF + 1) / fps) : "—";
-  exportBtn.disabled = !movie || inF == null || outF == null;
+  const both = inF != null && outF != null;
+  tcDur.textContent = inF != null && outF != null ? fmtLength((outF - inF + 1) / fps) : "the clip";
+  playClipBtn.disabled = !both;
+  for (const id of ["inEarlier", "inLater"]) $<HTMLButtonElement>(id).disabled = inF == null;
+  for (const id of ["outEarlier", "outLater"]) $<HTMLButtonElement>(id).disabled = outF == null;
+  exportButton.setReady(movie !== null && both);
+  exportButton.reset();
   updateHash();
+  copyShownFrame();
 }
 
 function commitTC(input: HTMLInputElement, which: "in" | "out") {
@@ -435,6 +484,7 @@ for (const [el, which] of [
 
 audioSel.addEventListener("change", () => {
   audioIdx = audioSel.value === "" ? null : Number(audioSel.value);
+  exportButton.reset();
   loadSource(pos());
 });
 compatEl.addEventListener("change", () => {
@@ -442,20 +492,121 @@ compatEl.addEventListener("change", () => {
   loadSource(pos());
 });
 
+startBtn.addEventListener("click", () => setIn(curFrame()));
+endBtn.addEventListener("click", () => setOut(curFrame()));
+playBtn.addEventListener("click", () => setShuttle(shuttle ? 0 : 1));
+playClipBtn.addEventListener("click", playClip);
+for (const [id, which, by] of [
+  ["inEarlier", "in", -1],
+  ["inLater", "in", 1],
+  ["outEarlier", "out", -1],
+  ["outLater", "out", 1],
+] as const) {
+  $(id).addEventListener("click", () => nudge(which, by));
+}
+
+// ───────────────────────── pictures: the clip's two ends, the timeline's strip ─────────────────────────
+// The server decodes them as an export would, so the first and last frame shown are the clip's own. While one is on its
+// way, the copy of the player's picture stands in for it: a mark is nearly always set on the frame being watched.
+const STILL_H = 270;
+const STRIP_MIN_W = 72;
+/** From here on a picture of the strip covers more film than the gap between keyframes: the nearest one will do. */
+const NEAR_STEP_S = 10;
+/** Marks and view settle before the server is asked: dragging and zooming go through many states. */
+const PICTURES_AFTER_MS = 150;
+
+const pictures = createPictures(async ({ frame, exact }, signal) => {
+  const res = await fetch(`/api/movie/${movie?.id}/still/${frame}${exact ? "" : "?near=1"}`, { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return createImageBitmap(await res.blob());
+});
+
+/** The frame the player has stood on since its last seek; null while it plays or before the first picture. */
+let shownFrame: number | null = null;
+video.addEventListener("seeked", () => {
+  // The player may have a newer target already on its way (player.ts).
+  if (video.seeking || !movie) return;
+  shownFrame = frameOf(mediaNow());
+  copyShownFrame();
+});
+video.addEventListener("playing", () => {
+  shownFrame = null;
+});
+
+function copyShownFrame() {
+  if (shownFrame == null || (shownFrame !== inF && shownFrame !== outF) || !video.videoWidth) return;
+  const copy = document.createElement("canvas");
+  copy.height = STILL_H;
+  copy.width = Math.round((STILL_H * video.videoWidth) / video.videoHeight);
+  copy.getContext("2d")?.drawImage(video, 0, 0, copy.width, copy.height);
+  pictures.fromPlayer(shownFrame, copy);
+}
+
+function setFilmShape(width: number, height: number) {
+  if (width > 0 && height > 0) document.documentElement.style.setProperty("--film-ar", (width / height).toFixed(4));
+}
+// The player knows the shape the film is shown at (anamorphic files are wider than their pixels say).
+video.addEventListener("loadedmetadata", () => setFilmShape(video.videoWidth, video.videoHeight));
+
+const edges = ([["stillIn", () => inF] as const, ["stillOut", () => outF] as const] as const).map(([id, mark]) => {
+  const button = $<HTMLButtonElement>(id);
+  button.addEventListener("click", () => goTo(mark()));
+  return { button, mark, canvas: button.querySelector("canvas") as HTMLCanvasElement };
+});
+
+let edgesKey = "";
+function drawEdges() {
+  const size = edges.map((e) => e.canvas.clientWidth).join();
+  const key = [inF, outF, pictures.version(), size, window.devicePixelRatio].join("|");
+  if (key === edgesKey) return;
+  edgesKey = key;
+  for (const { button, canvas: c, mark } of edges) {
+    const f = mark();
+    const picture = f == null ? null : pictures.frame(f);
+    button.disabled = f == null;
+    button.dataset.state = f == null ? "none" : picture ? "shown" : pictures.failed(f) ? "failed" : "late";
+    if (!picture) continue;
+    c.width = Math.round(c.clientWidth * (window.devicePixelRatio || 1));
+    c.height = Math.round(c.clientHeight * (window.devicePixelRatio || 1));
+    c.getContext("2d")?.drawImage(picture, 0, 0, c.width, c.height);
+  }
+}
+
+let wantedKey = "";
+let wantedTimer = 0;
+/** Ask for what the page shows: the two ends first, then the strip from left to right. */
+function wantPictures(slots: Slot[], step: number) {
+  const exact = step / fps < NEAR_STEP_S;
+  const list: Wanted[] = [inF, outF].filter((f) => f != null).map((frame) => ({ frame, exact: true }));
+  for (const s of slots) list.push({ frame: s.frame, exact });
+  const key = `${movie?.id}|${list.map((w) => w.frame).join()}|${exact}`;
+  if (key === wantedKey) return;
+  wantedKey = key;
+  clearTimeout(wantedTimer);
+  wantedTimer = window.setTimeout(() => pictures.want(list), PICTURES_AFTER_MS);
+}
+
 // ───────────────────────── timeline interaction ─────────────────────────
 const ctx = (() => {
   const c = canvas.getContext("2d");
   if (!c) throw new Error("canvas 2d context unavailable");
   return c;
 })();
-const HANDLE_HIT = 9;
+// How far from a bracket still grabs it: a finger needs more than a mouse.
+const HANDLE_HIT = 12;
+const HANDLE_HIT_TOUCH = 22;
 const MARKER_HIT = 5;
-let drag: null | { kind: "in" | "out" | "scrub" | "ov"; ovOffset?: number } = null;
+// `grab`: where on the bracket it was taken, so that taking it does not move it.
+let drag: null | { kind: "in" | "out" | "scrub" | "ov"; ovOffset?: number; grab?: number } = null;
 // A click on the track (or on a tick in the ruler) means "watch from here": it plays once released. A press that
 // moves further than CLICK_SLOP is a scrub and stays paused, so the frame it was let go on can be marked; the in / out
 // handles and the overview strip never play.
 const CLICK_SLOP = 4;
 let playOnRelease: null | { x: number } = null;
+// Two fingers zoom and pan. The first one has already moved the playhead: it goes back when the second lands.
+const fingers = new Map<number, number>();
+let pinch: null | { gap: number; mid: number } = null;
+let beforeTouch = 0;
 
 const W = () => canvas.clientWidth;
 const x = (t: number) => xOf(view, W(), t);
@@ -465,10 +616,10 @@ function localXY(e: PointerEvent | WheelEvent | MouseEvent) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
-function handleAt(px: number) {
+function handleAt(px: number, touch = false) {
   const a = inT();
   const b = outEndT();
-  return hitHandle(px, a == null ? null : x(a), b == null ? null : x(b), HANDLE_HIT);
+  return hitHandle(px, a == null ? null : x(a), b == null ? null : x(b), touch ? HANDLE_HIT_TOUCH : HANDLE_HIT);
 }
 
 function dragTo(px: number) {
@@ -483,7 +634,7 @@ function dragTo(px: number) {
   // Auto-pan when dragging against the edges of a zoomed view.
   if (px < 6) view = panView(view, -span(view) * 0.02, duration, fps);
   else if (px > w - 6) view = panView(view, span(view) * 0.02, duration, fps);
-  const t = tAt(view, w, clamp(px, 0, w));
+  const t = tAt(view, w, clamp(px, 0, w) - (drag.grab ?? 0));
   if (drag.kind === "in") {
     inF = dragInFrame(t, fps, outF, lastFrame());
     updateInOut();
@@ -497,10 +648,26 @@ function dragTo(px: number) {
   }
 }
 
+function pinchOf() {
+  const [a = 0, b = 0] = [...fingers.values()];
+  return { gap: Math.max(20, Math.abs(a - b)), mid: (a + b) / 2 };
+}
+
 canvas.addEventListener("pointerdown", (e) => {
   if (!movie || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   const p = localXY(e);
+  const touch = e.pointerType === "touch";
+  if (touch) {
+    fingers.set(e.pointerId, p.x);
+    if (fingers.size === 2) {
+      if (drag?.kind === "scrub") seekTo(beforeTouch);
+      endDrag();
+      pinch = pinchOf();
+    }
+    if (fingers.size > 1) return;
+    beforeTouch = pos();
+  }
   if (p.y >= OV_Y - 2) {
     const tClick = (p.x / W()) * duration;
     const inside = tClick >= view.start && tClick <= view.end;
@@ -524,12 +691,22 @@ canvas.addEventListener("pointerdown", (e) => {
       return;
     }
   }
-  drag = { kind: handleAt(p.x) ?? "scrub" };
-  if (drag.kind !== "scrub") playOnRelease = null;
+  const handle = handleAt(p.x, touch);
+  const at = handle === "in" ? inT() : handle === "out" ? outEndT() : null;
+  drag = { kind: handle ?? "scrub", grab: at == null ? 0 : p.x - x(at) };
+  if (handle) playOnRelease = null;
   dragTo(p.x);
 });
 canvas.addEventListener("pointermove", (e) => {
   const p = localXY(e);
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, p.x);
+  if (pinch) {
+    const now = pinchOf();
+    view = zoomView(view, tAt(view, W(), pinch.mid), pinch.gap / now.gap, duration, fps);
+    view = panView(view, ((pinch.mid - now.mid) / W()) * span(view), duration, fps);
+    pinch = now;
+    return;
+  }
   if (playOnRelease && Math.abs(p.x - playOnRelease.x) > CLICK_SLOP) playOnRelease = null;
   if (drag) return dragTo(p.x);
   canvas.style.cursor = !movie ? "default" : p.y >= OV_Y - 2 ? "grab" : handleAt(p.x) ? "ew-resize" : "crosshair";
@@ -538,12 +715,21 @@ const endDrag = () => {
   drag = null;
   playOnRelease = null;
 };
-canvas.addEventListener("pointerup", () => {
+/** Until both fingers are up, the one left does nothing. */
+function liftFinger(id: number) {
+  fingers.delete(id);
+  if (fingers.size === 0) pinch = null;
+}
+canvas.addEventListener("pointerup", (e) => {
+  liftFinger(e.pointerId);
   const play = playOnRelease !== null && movie !== null;
   endDrag();
   if (play) setShuttle(1);
 });
-canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointercancel", (e) => {
+  liftFinger(e.pointerId);
+  endDrag();
+});
 canvas.addEventListener(
   "wheel",
   (e) => {
@@ -563,6 +749,17 @@ canvas.addEventListener(
 canvas.addEventListener("dblclick", (e) => {
   if (localXY(e).y >= OV_Y - 2 && movie) view = fitView(duration);
 });
+
+const zoomedIn = () => span(view) < duration * 0.98;
+function toggleZoom() {
+  view = zoomedIn() ? fitView(duration) : clipView(inT(), outEndT(), pos(), duration, fps);
+}
+zoomBtn.addEventListener("click", toggleZoom);
+
+function renderZoomButton() {
+  const text = zoomedIn() ? "Whole film" : inF == null && outF == null ? "Zoom in" : "Zoom to clip";
+  if (zoomBtn.textContent !== text) zoomBtn.textContent = text;
+}
 
 // ───────────────────────── main loop ─────────────────────────
 let lastDrawKey = "";
@@ -584,8 +781,13 @@ function frameLoop() {
       setShuttle(0);
       if (outF != null) seekFrame(outF);
     }
-    if (shuttle !== 0 && !drag) view = followView(view, t, duration, fps);
+    if (shuttle !== 0 && !drag && !pinch) view = followView(view, t, duration, fps);
+    renderZoomButton();
   }
+  const step = stripStep(span(view) / Math.max(1, W()), fps, STRIP_MIN_W);
+  const slots = movie ? stripSlots(view, W(), fps, duration, step) : [];
+  if (movie) wantPictures(slots, step);
+  drawEdges();
   const snap = movie
     ? {
         duration,
@@ -595,13 +797,20 @@ function frameLoop() {
         inT: inT(),
         outEndT: outEndT(),
         playhead: pos(),
-        markers: markers.map((mk) => mk.position),
+        markers: markers.map((mk) => ({ t: mk.position, name: mk.name })),
+        pictures: pictures.version(),
       }
     : null;
   const key = timelineKey(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1, snap);
   if (key !== lastDrawKey) {
     lastDrawKey = key;
-    drawTimeline(canvas, ctx, snap, palette);
+    drawTimeline(
+      canvas,
+      ctx,
+      snap,
+      palette,
+      slots.map((slot) => ({ slot, picture: pictures.slot(slot.frame, step) })),
+    );
   }
   requestAnimationFrame(frameLoop);
 }
@@ -620,7 +829,7 @@ window.addEventListener("keydown", (e) => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
-    createClip();
+    void exportButton.press();
     return;
   }
   if (e.key === "Escape") {
@@ -662,22 +871,12 @@ window.addEventListener("keydown", (e) => {
     } else stepFrames(dir);
   } else if (key === "i" && !e.altKey) {
     if (!e.shiftKey) setIn(curFrame());
-    else if (inF != null) {
-      setShuttle(0);
-      seekFrame(inF);
-    }
+    else goTo(inF);
   } else if (key === "o" && !e.altKey) {
     if (!e.shiftKey) setOut(curFrame());
-    else if (outF != null) {
-      setShuttle(0);
-      seekFrame(outF);
-    }
+    else goTo(outF);
   } else if (e.key === "/") {
-    if (inF != null && outF != null) {
-      seekFrame(inF);
-      playUntil = outEndT();
-      setShuttle(1);
-    }
+    playClip();
   } else if (e.key === "Home") {
     setShuttle(0);
     seekTo(0);
@@ -699,8 +898,9 @@ window.addEventListener("keydown", (e) => {
     view = zoomView(view, pos(), 0.5, duration, fps);
   } else if (e.key === "-" || e.key === "_") {
     view = zoomView(view, pos(), 2, duration, fps);
-  } else if (key === "z" && e.shiftKey) {
-    view = fitView(duration);
+  } else if (key === "z") {
+    if (e.shiftKey) view = fitView(duration);
+    else toggleZoom();
   } else if (key === "d" && e.shiftKey) {
     toggleDiag();
   } else if (key === "m") {
@@ -738,14 +938,13 @@ helpEl.addEventListener("keydown", (e) => {
 
 // ───────────────────────── export ─────────────────────────
 async function createClip() {
-  if (!movie) return;
+  if (!movie) return null;
   if (inF == null || outF == null) {
-    toast("Set an in and an out point first (I / O, or drag the handles)", { error: true });
-    return;
+    toast("Choose a first and a last frame first.", { error: true });
+    return null;
   }
-  exportBtn.disabled = true;
   try {
-    await queueClip({
+    return await queueClip({
       movieId: movie.id,
       ...exportRange(inF, outF, fps),
       name: clipName.value.trim() || undefined,
@@ -756,11 +955,12 @@ async function createClip() {
     });
   } catch (e) {
     toast(`Export failed: ${(e as Error).message}`, { error: true });
-  } finally {
-    exportBtn.disabled = inF == null || outF == null;
+    return null;
   }
 }
-exportBtn.addEventListener("click", createClip);
+const exportButton = initExportButton(createClip);
+clipName.addEventListener("input", exportButton.reset);
+for (const sel of [resSel, sizeSel, burnSel]) sel.addEventListener("change", exportButton.reset);
 
 // ───────────────────────── URL state ─────────────────────────
 function updateHash() {
@@ -772,8 +972,8 @@ function updateHash() {
 }
 
 // ───────────────────────── boot ─────────────────────────
-initClipsDrawer();
-initSubtitlePreview(() => movie?.id ?? null);
+initClipsDrawer({ onClips: exportButton.follow, shows: exportButton.shows });
+initSubtitlePreview(() => movie?.id ?? null, exportButton.reset);
 requestAnimationFrame(frameLoop);
 
 (async function boot() {

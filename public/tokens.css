@@ -2,8 +2,8 @@
    Two themes, the same as effectbot's site (Limblight): Nuit (dark, the default) and Rose (light), picked by
    <html data-theme> (theme.ts). */
 
-/* Effectbot's type, served from the app (Latin subsets, OFL: fonts/OFL-Geist.txt covers Geist and Geist Mono,
-   fonts/OFL-InstrumentSerif.txt). Variable fonts: one file for every weight. */
+/* Effectbot's type, served from the app (Latin subsets, OFL: fonts/OFL-Geist.txt covers Geist and Geist Mono). Variable
+   fonts: one file for every weight. */
 @font-face {
   font-family: "Geist";
   src: url("./fonts/geist-latin-wght.woff2") format("woff2");
@@ -18,40 +18,29 @@
   font-style: normal;
   font-display: swap;
 }
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("./fonts/instrument-serif-latin-400.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("./fonts/instrument-serif-latin-400-italic.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
 
 /* Nuit */
 :root {
   color-scheme: dark;
   --bg: #0d0d0c;
-  --panel: #151513;
-  --panel-2: #1d1d1a;
+  --panel: #171715;
+  --panel-2: #1f1f1c;
   --line: #2a2925;
   /* Edge of a control (input, select, outlined button): 3:1 against every panel (WCAG 1.4.11). --line is for dividers. */
   --edge: #6e6b62;
   --row-hover: #262622;
-  /* Logo yellow. Brand only: selection and primary actions keep --accent. */
+  /* Logo yellow: the wordmark, in both themes. */
   --brand: #ffbc00;
   --text: #efebe3;
   /* Secondary text: 4.5:1 against every panel. */
-  --dim: #8f8b81;
-  /* Effectbot's accent: selection, in/out handles, primary action. */
-  --accent: #d7f75b;
-  --accent-ink: #0d0d0c;
-  --play: #ff5a4f;
+  --dim: #a8a49a;
+  /* The clip: its brackets, its first and last frame, the button that creates it. The logo is two brackets around a
+     frame, so Nuit takes the logo's yellow. */
+  --accent: #ffbc00;
+  --accent-hover: #ffcb3d;
+  --accent-ink: #17130a;
+  /* The playhead, and the timecode of the frame on screen. */
+  --play: #fff;
   --ok: #5fd38a;
   --err: #ff8a8a;
   /* The preview mode badges (DIRECT / REMUX / COMPAT) and their text. */
@@ -64,24 +53,26 @@
   /* Text and the accent laid over the film (the editor's viewer is black in both themes). */
   --on-film: #efebe3;
   --on-film-dim: #a8a49a;
-  --accent-on-film: #d7f75b;
+  --accent-on-film: #ffbc00;
   --film-panel: rgba(13, 13, 12, 0.88);
   /* Drop shadows of floating panels (results, drawer, toasts). */
   --shadow: rgba(0, 0, 0, 0.5);
   /* The timeline canvas (timeline-draw.ts reads these through readTimelinePalette): its track, the overview strip,
-     the ruler's minor and major ticks, the not-yet-remuxed shade and hatching, the in/out selection on the track and
-     on the overview, and the overview's view window. The playhead is --play, the handles --accent. */
+     the ruler's minor and major ticks, the not-yet-remuxed shade and hatching, what lies outside the clip, the clip on
+     the overview, the overview's view window, and the watch room markers (two colours, so two people's markers read
+     apart). The playhead is --play, the brackets --accent. */
   --tl-track: #262622;
   --tl-overview: #191916;
   --tl-tick: #3d3b35;
   --tl-tick-major: #5f5c54;
   --tl-shade: rgba(0, 0, 0, 0.45);
   --tl-hatch: rgba(255, 255, 255, 0.06);
-  --tl-selection: rgba(215, 247, 91, 0.2);
-  --tl-selection-ov: rgba(215, 247, 91, 0.6);
+  --tl-outside: rgba(8, 8, 7, 0.6);
+  --tl-selection-ov: rgba(255, 188, 0, 0.75);
+  --tl-marker: #7cc4ff;
+  --tl-marker-2: #ff9d7a;
   --tl-window: rgba(239, 235, 227, 0.7);
   --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --serif: "Instrument Serif", "Times New Roman", serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
@@ -98,8 +89,9 @@
   --text: #1b1714;
   --dim: #625a50;
   --accent: #b80f58;
+  --accent-hover: #9d0b4a;
   --accent-ink: #fff;
-  --play: #c42f17;
+  --play: #1b1714;
   --ok: #17703d;
   --err: #b42a22;
   --badge-direct: #1d8549;
@@ -114,7 +106,9 @@
   --tl-tick-major: #8f8574;
   --tl-shade: rgba(27, 23, 20, 0.16);
   --tl-hatch: rgba(27, 23, 20, 0.1);
-  --tl-selection: rgba(184, 15, 88, 0.16);
+  --tl-outside: rgba(245, 240, 232, 0.62);
   --tl-selection-ov: rgba(184, 15, 88, 0.55);
+  --tl-marker: #17579c;
+  --tl-marker-2: #94420f;
   --tl-window: rgba(27, 23, 20, 0.7);
 }
