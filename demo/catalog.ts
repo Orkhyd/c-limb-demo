@@ -179,16 +179,12 @@ export const DEMO_FILMS: readonly DemoFilm[] = [
     },
     ext: "mp4",
     mediaPath: "/media/nocturne-station-9.mp4",
-    posters: [
-      "/media/nocturne-station-9-poster.jpg",
-      "/media/nocturne-station-9-p2.jpg",
-      "/media/nocturne-station-9-p3.jpg",
-    ],
+    posters: ["/media/nocturne-station-9-poster.jpg", "/media/nocturne-station-9-p2.jpg", "/media/nocturne-station-9-p3.jpg"],
     subtitlesVtt: { e2: NOCTURNE_EN_VTT, e3: NOCTURNE_FR_VTT },
     markers: [
-      { position: 6.0, by: "Camille", label: "Platform lamps" },
-      { position: 15.5, by: "Sacha", label: "Act II title cut" },
-      { position: 29.0, by: "Camille", label: "Signal cleared" },
+      { position: 6.0, by: "Camille", label: "Lamps" },
+      { position: 15.5, by: "Sacha", label: "Act II" },
+      { position: 29.0, by: "Camille", label: "Signal" },
     ],
   },
   {
@@ -234,16 +230,12 @@ export const DEMO_FILMS: readonly DemoFilm[] = [
     },
     ext: "mp4",
     mediaPath: "/media/soleil-de-minuit.mp4",
-    posters: [
-      "/media/soleil-de-minuit-poster.jpg",
-      "/media/soleil-de-minuit-p2.jpg",
-      "/media/soleil-de-minuit-p3.jpg",
-    ],
+    posters: ["/media/soleil-de-minuit-poster.jpg", "/media/soleil-de-minuit-p2.jpg", "/media/soleil-de-minuit-p3.jpg"],
     subtitlesVtt: { e2: SOLEIL_FR_VTT, e3: SOLEIL_EN_VTT },
     markers: [
       { position: 5.0, by: "Sacha", label: "Copper horizon" },
       { position: 13.5, by: "Camille", label: "High tide" },
-      { position: 25.5, by: "Noé", label: "Blue hour shift" },
+      { position: 25.5, by: "Noé", label: "Blue hour" },
     ],
   },
   {
@@ -289,14 +281,11 @@ export const DEMO_FILMS: readonly DemoFilm[] = [
     },
     ext: "mp4",
     mediaPath: "/media/kinetoscope-study-4.mp4",
-    posters: [
-      "/media/kinetoscope-study-4-poster.jpg",
-      "/media/kinetoscope-study-4-p2.jpg",
-      "/media/kinetoscope-study-4-p3.jpg",
-    ],
+    posters: ["/media/kinetoscope-study-4-poster.jpg", "/media/kinetoscope-study-4-p2.jpg", "/media/kinetoscope-study-4-p3.jpg"],
     subtitlesVtt: { e2: KINETOSCOPE_EN_VTT, e3: KINETOSCOPE_FR_VTT },
     markers: [
-      { position: 11.0, by: "Camille", label: "Shutter cadence" },
+      { position: 3.5, by: "Noé", label: "Aperture" },
+      { position: 11.0, by: "Camille", label: "Shutter" },
       { position: 21.5, by: "Sacha", label: "Final reel" },
     ],
   },

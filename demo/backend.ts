@@ -25,6 +25,7 @@ type MarkerRow = {
   id: number;
   position: number;
   by_name: string;
+  label: string;
 };
 
 export type StillFrame = (film: DemoFilm, frame: number, signal: AbortSignal) => Promise<Blob | null>;
@@ -56,7 +57,7 @@ function rowToClip(row: ClipRow, origin: string): Clip {
   const options = JSON.parse(row.options_json) as ClipOptions;
   const poster = film ? posterForTime(film, row.start_s) : "/media/nocturne-station-9-poster.jpg";
   const media = film ? film.mediaPath : "/media/nocturne-station-9.mp4";
-  const fragment = `#t=${row.start_s.toFixed(2)},${row.end_s.toFixed(2)}`;
+  const fragment = `#t=${row.start_s.toFixed(6)},${row.end_s.toFixed(6)}`;
   return {
     id: row.id,
     movieId: row.movie_id,
@@ -112,7 +113,7 @@ export function prepareDemoDb(db: Database): void {
   `);
 
   const seeded = db.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?").get("seeded");
-  if (seeded) return;
+  if (seeded?.value === "2") return;
 
   const now = Date.now();
   const insertClip = db.prepare(
@@ -120,42 +121,62 @@ export function prepareDemoDb(db: Database): void {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
-  insertClip.run(
-    "Nocturne01",
-    "nocturne-station-9",
-    "Nocturne at Station 9",
-    "Last express arrival",
-    14.0,
-    24.0,
-    JSON.stringify({ audio: 1, subtitle: "e2", height: 720, maxSizeMB: 25 }),
-    "done",
-    1,
-    null,
-    960,
-    540,
-    2_400_000,
-    now - 1000 * 60 * 35,
-    now - 1000 * 60 * 34,
-  );
+  if (!seeded) {
+    insertClip.run(
+      "Nocturne01",
+      "nocturne-station-9",
+      "Nocturne at Station 9",
+      "Last express arrival",
+      14.0,
+      24.0,
+      JSON.stringify({ audio: 1, subtitle: "e2", height: 720, maxSizeMB: 25 }),
+      "done",
+      1,
+      null,
+      960,
+      540,
+      2_400_000,
+      now - 1000 * 60 * 35,
+      now - 1000 * 60 * 34,
+    );
 
+    insertClip.run(
+      "Soleil0002",
+      "soleil-de-minuit",
+      "Soleil de Minuit",
+      "Copper horizon sweep",
+      4.0,
+      12.5,
+      JSON.stringify({ audio: 1, subtitle: null, height: 720, maxSizeMB: null }),
+      "done",
+      1,
+      null,
+      960,
+      540,
+      1_950_000,
+      now - 1000 * 60 * 12,
+      now - 1000 * 60 * 11,
+    );
+  }
   insertClip.run(
-    "Soleil0002",
-    "soleil-de-minuit",
-    "Soleil de Minuit",
-    "Copper horizon sweep",
-    4.0,
+    "StudyFour1",
+    "kinetoscope-study-4",
+    "Kinetoscope Study No. 4",
+    "Between shutters",
+    9.5,
     12.5,
-    JSON.stringify({ audio: 1, subtitle: null, height: 720, maxSizeMB: null }),
+    JSON.stringify({ audio: 1, subtitle: null, height: null, maxSizeMB: null }),
     "done",
     1,
     null,
     960,
     540,
-    1_950_000,
-    now - 1000 * 60 * 12,
-    now - 1000 * 60 * 11,
+    720_000,
+    now - 3600000,
+    now - 3599000,
   );
-
+  // Only the catalogue supplies markers. Keep local cuts when refreshing these cues.
+  db.exec("DELETE FROM markers");
   const insertMarker = db.prepare("INSERT INTO markers (movie_id, position, by_name, label) VALUES (?, ?, ?, ?)");
   for (const film of DEMO_FILMS) {
     for (const marker of film.markers) {
@@ -163,24 +184,20 @@ export function prepareDemoDb(db: Database): void {
     }
   }
 
-  db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run("seeded", "1");
+  db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)").run("seeded", "2");
 }
 
 function advanceActiveClips(db: Database, now: number): void {
-  const active = db
-    .query<ClipRow, []>("SELECT * FROM clips WHERE status IN ('queued', 'running')")
-    .all();
-  const update = db.prepare(
-    "UPDATE clips SET status = ?, progress = ?, width = ?, height = ?, size = ?, finished_at = ? WHERE id = ?",
-  );
+  const active = db.query<ClipRow, []>("SELECT * FROM clips WHERE status IN ('queued', 'running')").all();
+  const update = db.prepare("UPDATE clips SET status = ?, progress = ?, width = ?, height = ?, size = ?, finished_at = ? WHERE id = ?");
   for (const row of active) {
     const elapsed = Math.max(0, now - row.created_at);
     const ratio = Math.min(1, elapsed / RENDER_MS);
     if (ratio >= 1) {
       const options = JSON.parse(row.options_json) as ClipOptions;
-      const targetH = options.height ?? 540;
+      const targetH = Math.min(options.height ?? 540, 540);
       const targetW = Math.round((targetH * 16) / 9);
-      const dur = Math.max(1, row.end_s - row.start_s);
+      const dur = row.end_s - row.start_s;
       const estSize = Math.round(dur * 240_000);
       update.run("done", 1, targetW, targetH, estSize, now, row.id);
     } else if (ratio >= 0.15) {
@@ -237,11 +254,17 @@ export function createDemoBackend(db: Database, still: StillFrame, nowFn: () => 
       const film = FILM_BY_ID.get(movieId);
       if (!film) return error(404, "movie not found");
       const rows = db
-        .query<MarkerRow, [string]>("SELECT id, position, by_name FROM markers WHERE movie_id = ? ORDER BY position ASC")
+        .query<MarkerRow, [string]>("SELECT id, position, by_name, label FROM markers WHERE movie_id = ? ORDER BY position ASC")
         .all(movieId);
       const { fps } = film.info.video;
       return json(
-        rows.map((r) => ({ id: r.id, position: r.position, frame: Math.round(r.position * fps), name: r.by_name, created: 0 })),
+        rows.map((r) => ({
+          id: r.id,
+          position: r.position,
+          frame: Math.round(r.position * fps),
+          name: `${r.by_name} · ${r.label}`,
+          created: 0,
+        })),
       );
     }
 
@@ -282,11 +305,16 @@ export function createDemoBackend(db: Database, still: StillFrame, nowFn: () => 
       if (!body || typeof body.movieId !== "string") return error(400, "movieId is required");
       const film = FILM_BY_ID.get(body.movieId);
       if (!film) return error(404, "movie not found");
-      const start = Number(body.start);
-      const end = Number(body.end);
-      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > film.info.duration + 0.5) {
+      const from = Number(body.start);
+      const to = Number(body.end);
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from || to > film.info.duration) {
         return error(400, "Invalid in/out range");
       }
+      // The editor seeks half a frame early for ffmpeg. HTML video needs the actual start and exclusive end.
+      const { fps } = film.info.video;
+      const start = Math.round(from * fps) / fps;
+      const end = Math.round(to * fps) / fps;
+      if (end <= start) return error(400, "Choose at least one frame");
       const rawName = typeof body.name === "string" ? body.name.trim().slice(0, 200) : "";
       const name = rawName || `${film.info.title} clip`;
       const options: ClipOptions = {
